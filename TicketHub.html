@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TicketHub — Live events, beautifully simple.</title>
+  <style>
+    /* ===========================================================
+       TicketHub prototype — single-file build
+       Apple-style for browse / Ticketmaster-style for checkout
+       =========================================================== */
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --apple-bg: #ffffff;
+      --apple-fg: #1d1d1f;
+      --apple-muted: #6e6e73;
+      --apple-line: #d2d2d7;
+      --apple-blue: #0071e3;
+      --apple-blue-hover: #0077ed;
+      --apple-black: #000000;
+      --apple-grey-bg: #f5f5f7;
+
+      --tm-blue: #024ddf;
+      --tm-deepblue: #0a142a;
+      --tm-yellow: #ffeb02;
+      --tm-text: #1f2937;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      color: var(--apple-fg);
+      background: var(--apple-bg);
+      font-size: 17px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; cursor: pointer; }
+    img { max-width: 100%; display: block; }
+
+    /* SPA page show/hide */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ============== TOP NAV ============== */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      height: 48px;
+      background: rgba(245, 245, 247, 0.85);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+    .nav-inner {
+      max-width: 1024px; margin: 0 auto; height: 100%;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+    }
+    .nav-brand {
+      font-size: 19px; font-weight: 600; letter-spacing: -0.02em;
+      color: var(--apple-fg); display: flex; align-items: center; gap: 6px;
+    }
+    .nav-brand .dot { width: 8px; height: 8px; background: var(--apple-blue); border-radius: 50%; }
+    .nav ul { list-style: none; display: flex; gap: 28px; align-items: center; }
+    .nav ul a { font-size: 12px; color: var(--apple-fg); opacity: 0.85; font-weight: 400; }
+    .nav ul a:hover { opacity: 1; }
+    .nav-cart {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; padding: 4px 12px; border-radius: 999px;
+      background: var(--apple-fg); color: white;
+    }
+
+    /* ============== HERO ============== */
+    .hero {
+      text-align: center;
+      padding: 84px 24px 60px;
+      background: linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%);
+    }
+    .hero h1 {
+      font-size: 64px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.05;
+      margin-bottom: 12px;
+    }
+    .hero p { font-size: 24px; color: var(--apple-muted); font-weight: 400; letter-spacing: -0.01em; }
+    .hero .ctas { margin-top: 22px; display: flex; justify-content: center; gap: 22px; }
+    .hero .ctas a { color: var(--apple-blue); font-size: 17px; }
+    .hero .ctas a:hover { text-decoration: underline; }
+
+    /* ============== FEATURED EVENT ============== */
+    .featured {
+      background: #000000; color: #fff;
+      text-align: center; padding: 60px 24px 0;
+      overflow: hidden; position: relative;
+    }
+    .featured .eyebrow {
+      font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: #ffd60a; margin-bottom: 16px;
+    }
+    .featured h2 {
+      font-size: 80px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-bottom: 12px;
+      background: linear-gradient(90deg, #ffffff 0%, #ffd60a 50%, #ec4899 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .featured .tour { font-size: 28px; font-weight: 400; color: #f0f0f0; letter-spacing: -0.01em; margin-bottom: 8px; }
+    .featured .meta { font-size: 17px; color: #a1a1a6; margin-bottom: 28px; }
+    .featured .ctas { display: flex; gap: 16px; justify-content: center; margin-bottom: 48px; }
+    .featured-image {
+      margin: 0 auto;
+      width: 520px; height: 320px; border-radius: 18px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(236, 72, 153, 0.5), transparent 60%),
+        radial-gradient(circle at 70% 70%, rgba(255, 214, 10, 0.45), transparent 60%),
+        linear-gradient(135deg, #1a0b3d, #06010f);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      font-family: Georgia, serif; font-style: italic;
+      font-size: 76px; color: #ffffff; letter-spacing: 0.04em;
+      box-shadow: 0 30px 60px rgba(236, 72, 153, 0.25);
+    }
+    .featured-image::before {
+      content: ''; position: absolute; inset: 14px;
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 14px;
+    }
+
+    /* ============== SECTIONS ============== */
+    section { padding: 64px 24px; max-width: 1024px; margin: 0 auto; }
+    .sec-head { text-align: center; margin-bottom: 36px; }
+    .sec-head h3 { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+    .sec-head p { color: var(--apple-muted); font-size: 18px; margin-top: 6px; }
+
+    /* ============== EVENT GRID ============== */
+    .events {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .evt-card {
+      background: var(--apple-grey-bg);
+      border-radius: 18px; padding: 28px 24px;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      border: 1px solid transparent;
+    }
+    .evt-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,0.08); }
+    .evt-card.headliner { background: linear-gradient(135deg, #1a0b3d, #06010f); color: #ffffff; }
+    .evt-card .cat { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ec4899; font-weight: 600; }
+    .evt-card.headliner .cat { color: #ffd60a; }
+    .evt-card h4 { font-size: 26px; font-weight: 700; margin: 8px 0 4px; letter-spacing: -0.02em; }
+    .evt-card .when { color: var(--apple-muted); font-size: 14px; }
+    .evt-card.headliner .when { color: #d2d2d7; }
+    .evt-card .price { margin-top: 14px; font-size: 14px; color: var(--apple-blue); font-weight: 500; }
+    .evt-card.headliner .price { color: #5ac8fa; }
+
+    /* ============== BUTTONS ============== */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 9px 22px; border-radius: 999px;
+      font-size: 14px; font-weight: 400; cursor: pointer;
+      border: none; transition: background 0.15s ease;
+      letter-spacing: -0.01em;
+    }
+    .btn-primary { background: var(--apple-blue); color: white; }
+    .btn-primary:hover { background: var(--apple-blue-hover); }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.18); }
+    .btn-dark { background: #1d1d1f; color: white; }
+    .btn-dark:hover { background: #000; }
+    .btn-block { display: flex; width: 100%; }
+
+    /* ============== EVENT DETAIL ============== */
+    .evt-hero {
+      background: #000000; color: #ffffff;
+      padding: 56px 24px 40px;
+      text-align: center; position: relative; overflow: hidden;
+    }
+    .evt-hero::before {
+      content: ''; position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(236,72,153,0.35), transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(34, 211, 238, 0.30), transparent 50%);
+      pointer-events: none;
+    }
+    .evt-hero h1 {
+      font-size: 84px; font-weight: 700; letter-spacing: -0.03em; line-height: 1;
+      margin-bottom: 8px; position: relative;
+      background: linear-gradient(90deg, #ffffff, #ffd60a, #ec4899);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .evt-hero .tour { font-size: 26px; color: #f0f0f0; font-weight: 300; letter-spacing: 0.01em; margin-bottom: 24px; position: relative; }
+    .evt-hero .info-row { display: flex; justify-content: center; gap: 36px; font-size: 15px; color: #d2d2d7; margin-bottom: 20px; position: relative; flex-wrap: wrap; }
+    .evt-hero .info-row .item { display: flex; align-items: center; gap: 8px; }
+
+    /* ============== TIER GRID ============== */
+    .tiers {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+      max-width: 1024px; margin: -64px auto 0; padding: 0 24px;
+      position: relative; z-index: 5;
+    }
+    .tier-card {
+      background: #ffffff; border-radius: 22px;
+      border: 1px solid var(--apple-line); padding: 28px 26px;
+      display: flex; flex-direction: column; position: relative;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .tier-card:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(0,0,0,0.08); }
+    .tier-card .tier-stripe { position: absolute; top: 0; left: 0; right: 0; height: 6px; border-radius: 22px 22px 0 0; }
+    .tier-card.general .tier-stripe { background: #6e6e73; }
+    .tier-card.premium .tier-stripe { background: linear-gradient(90deg, #7c3aed, #ec4899); }
+    .tier-card.exclusive .tier-stripe { background: linear-gradient(90deg, #f59e0b, #facc15); }
+    .tier-card .tier-label { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--apple-muted); margin-top: 6px; }
+    .tier-card .tier-name { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-top: 4px; }
+    .tier-card .tier-price { font-size: 48px; font-weight: 700; letter-spacing: -0.02em; margin-top: 14px; color: var(--apple-fg); }
+    .tier-card .tier-price .currency { font-size: 22px; vertical-align: top; margin-right: 2px; }
+    .tier-card .tier-fee { color: var(--apple-muted); font-size: 13px; margin-top: -6px; }
+    .tier-card .availability { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--apple-line); }
+    .tier-card .avail-label { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--apple-muted); margin-bottom: 8px; }
+    .tier-card .avail-label .live { display: inline-flex; align-items: center; gap: 6px; color: #16a34a; font-weight: 500; }
+    .tier-card .avail-label .live::before { content: ''; width: 7px; height: 7px; background: #16a34a; border-radius: 50%; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .tier-card .avail-bar { height: 6px; background: #f5f5f7; border-radius: 3px; overflow: hidden; }
+    .tier-card .avail-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+    .tier-card.general .avail-fill { background: #6e6e73; }
+    .tier-card.premium .avail-fill { background: linear-gradient(90deg, #7c3aed, #ec4899); }
+    .tier-card.exclusive .avail-fill { background: linear-gradient(90deg, #f59e0b, #facc15); }
+    .tier-card .avail-count { font-size: 13px; color: var(--apple-muted); margin-top: 8px; }
+    .tier-card .perks { margin-top: 18px; flex: 1; }
+    .tier-card .perks li {
+      list-style: none; padding: 6px 0; font-size: 14px; color: var(--apple-fg);
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .tier-card .perks li::before { content: '✓'; color: var(--apple-blue); font-weight: 600; flex-shrink: 0; }
+    .tier-card .qty-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 18px; padding: 10px 14px; background: #f5f5f7; border-radius: 10px;
+    }
+    .tier-card .qty-label { font-size: 13px; color: var(--apple-muted); }
+    .tier-card .qty-controls { display: flex; align-items: center; gap: 10px; }
+    .tier-card .qty-btn {
+      width: 28px; height: 28px; border-radius: 50%; background: white; border: 1px solid var(--apple-line);
+      font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      color: var(--apple-fg);
+    }
+    .tier-card .qty-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .tier-card .qty-num { font-weight: 600; font-size: 15px; min-width: 18px; text-align: center; }
+    .tier-card .select-btn { margin-top: 18px; width: 100%; }
+
+    /* ============== EVENT INFO BLOCKS ============== */
+    .evt-blocks {
+      max-width: 1024px; margin: 64px auto 0; padding: 0 24px;
+      display: grid; grid-template-columns: 2fr 1fr; gap: 28px;
+    }
+    .evt-block { background: var(--apple-grey-bg); border-radius: 18px; padding: 28px; }
+    .evt-block h3 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 12px; }
+    .evt-block p { color: var(--apple-muted); font-size: 15px; }
+    .evt-block .meta-list { list-style: none; padding: 0; }
+    .evt-block .meta-list li {
+      padding: 10px 0; border-bottom: 1px solid var(--apple-line);
+      display: flex; justify-content: space-between; font-size: 14px;
+    }
+    .evt-block .meta-list li:last-child { border-bottom: none; }
+    .evt-block .meta-list .k { color: var(--apple-muted); }
+    .evt-block .meta-list .v { color: var(--apple-fg); font-weight: 500; }
+
+    /* ============== CHECKOUT (TM-style) ============== */
+    .tm-shell { background: #f3f4f6; min-height: 100vh; color: var(--tm-text); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+    .tm-header {
+      background: var(--tm-deepblue); color: #fff;
+      padding: 14px 28px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 4px solid var(--tm-blue);
+    }
+    .tm-header .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; }
+    .tm-header .logo .mark {
+      width: 30px; height: 30px; background: var(--tm-blue); border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: white; font-size: 14px; font-weight: 800;
+    }
+    .tm-header .secure { font-size: 12px; color: #93c5fd; display: flex; align-items: center; gap: 6px; }
+    .tm-progress { background: white; border-bottom: 1px solid #e5e7eb; padding: 18px 28px; }
+    .tm-progress-inner { max-width: 1080px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .tm-step { display: flex; align-items: center; gap: 10px; color: #9ca3af; }
+    .tm-step.done, .tm-step.active { color: var(--tm-blue); font-weight: 600; }
+    .tm-step .num {
+      width: 26px; height: 26px; border-radius: 50%; background: #e5e7eb; color: #9ca3af;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+    }
+    .tm-step.done .num { background: #16a34a; color: white; }
+    .tm-step.active .num { background: var(--tm-blue); color: white; }
+    .tm-step-line { flex: 1; height: 2px; background: #e5e7eb; margin: 0 10px; }
+    .tm-step-line.done { background: #16a34a; }
+    .tm-banner {
+      background: #fef3c7; border-left: 4px solid #f59e0b;
+      padding: 14px 28px; font-size: 14px;
+      display: flex; justify-content: center; align-items: center; gap: 12px;
+    }
+    .tm-banner .timer {
+      font-weight: 700; color: #b45309;
+      background: white; padding: 4px 10px; border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .tm-grid { max-width: 1080px; margin: 0 auto; padding: 28px 28px 60px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 28px; }
+    .tm-section { background: white; border-radius: 6px; padding: 24px; border: 1px solid #e5e7eb; margin-bottom: 18px; }
+    .tm-section h2 {
+      font-size: 20px; font-weight: 700; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 10px;
+      color: var(--tm-deepblue); border-bottom: 1px solid #e5e7eb; padding-bottom: 10px;
+    }
+    .tm-section h2 .num {
+      width: 26px; height: 26px; border-radius: 50%; background: var(--tm-blue);
+      color: white; font-size: 13px;
+      display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .tm-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .tm-form-row.full { grid-template-columns: 1fr; }
+    .tm-field { display: flex; flex-direction: column; }
+    .tm-field label { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4b5563; text-transform: uppercase; letter-spacing: 0.04em; }
+    .tm-field input, .tm-field select { border: 1px solid #d1d5db; border-radius: 4px; padding: 10px 12px; font-size: 15px; font-family: inherit; }
+    .tm-field input:focus, .tm-field select:focus { outline: none; border-color: var(--tm-blue); box-shadow: 0 0 0 3px rgba(2, 77, 223, 0.15); }
+    .tm-cards { display: flex; gap: 8px; margin-top: 8px; }
+    .tm-cards .cb { width: 40px; height: 26px; border: 1px solid #e5e7eb; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; letter-spacing: 0.05em; background: white; }
+    .tm-cards .visa { color: #1a1f71; }
+    .tm-cards .mc { background: linear-gradient(45deg, #eb001b 50%, #ff5f00 50%); color: white; }
+    .tm-cards .amex { background: #2e77bb; color: white; }
+    .tm-cards .disc { color: #ff6000; }
+    .tm-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: #4b5563; margin-top: 14px; }
+    .tm-check input { margin-top: 2px; }
+    .tm-summary {
+      background: white; border-radius: 6px; padding: 0;
+      border: 1px solid #e5e7eb; position: sticky; top: 16px;
+      align-self: flex-start; overflow: hidden;
+    }
+    .tm-summary-head { background: var(--tm-deepblue); color: white; padding: 16px 22px; }
+    .tm-summary-head h3 { font-size: 17px; font-weight: 700; }
+    .tm-summary-head .ev { font-size: 13px; color: #93c5fd; margin-top: 2px; }
+    .tm-summary-body { padding: 18px 22px; }
+    .tm-summary-body .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; color: var(--tm-text); }
+    .tm-summary-body .row.muted { color: #6b7280; font-size: 13px; }
+    .tm-summary-body .row.total { font-size: 18px; font-weight: 700; padding-top: 14px; margin-top: 8px; border-top: 2px solid var(--tm-deepblue); }
+    .tm-pay-btn {
+      width: 100%; padding: 16px; font-size: 16px; font-weight: 800;
+      background: var(--tm-blue); color: white; border: none; border-radius: 4px;
+      cursor: pointer; letter-spacing: 0.01em; text-transform: uppercase;
+    }
+    .tm-pay-btn:hover { background: #013ec0; }
+    .tm-pay-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .tm-pay-note { font-size: 11px; color: #6b7280; text-align: center; margin-top: 10px; line-height: 1.5; }
+    .tm-locks { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: #6b7280; margin-top: 14px; }
+
+    /* Confirmation */
+    .conf-shell { background: #f5f5f7; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 60px 24px; }
+    .conf-card { max-width: 540px; width: 100%; background: white; border-radius: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.08); overflow: hidden; }
+    .conf-top { background: linear-gradient(135deg, #1a0b3d, #06010f); color: white; padding: 36px 28px; text-align: center; }
+    .conf-top .check { width: 72px; height: 72px; margin: 0 auto 18px; background: #16a34a; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; color: white; font-weight: 700; }
+    .conf-top h2 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .conf-top p { color: #d2d2d7; font-size: 15px; margin-top: 6px; }
+    .conf-ticket { padding: 28px; border-bottom: 2px dashed #e5e7eb; }
+    .conf-event { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .conf-meta { color: var(--apple-muted); font-size: 14px; margin-top: 4px; }
+    .conf-rows { margin: 18px 0 0; }
+    .conf-rows .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px solid #f3f4f6; }
+    .conf-rows .row:last-child { border-bottom: none; }
+    .conf-rows .k { color: var(--apple-muted); }
+    .conf-rows .v { font-weight: 500; }
+    .conf-qr-section { padding: 24px 28px; text-align: center; }
+    .qr-box { width: 180px; height: 180px; margin: 0 auto; background: white; padding: 10px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .qr-grid { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(21, 1fr); grid-auto-rows: 1fr; }
+    .qr-grid div { background: #000; }
+    .qr-grid div.w { background: white; }
+    .conf-qr-section .conf-id { margin-top: 14px; font-family: 'SF Mono', Consolas, monospace; letter-spacing: 0.08em; color: var(--apple-muted); font-size: 12px; }
+    .conf-actions { display: flex; gap: 10px; padding: 20px 28px 28px; }
+    .conf-actions .btn { flex: 1; }
+
+    footer { background: #f5f5f7; padding: 36px 24px; text-align: center; color: var(--apple-muted); font-size: 12px; border-top: 1px solid var(--apple-line); margin-top: 48px; }
+    footer .copy { margin-top: 8px; font-size: 11px; opacity: 0.7; }
+
+    @media (max-width: 860px) {
+      .tiers { grid-template-columns: 1fr; }
+      .evt-blocks, .tm-grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 44px; }
+      .featured h2, .evt-hero h1 { font-size: 56px; }
+      .featured-image { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ====================================================== -->
+  <!-- PAGE 1: HOME                                           -->
+  <!-- ====================================================== -->
+  <div class="page active" id="page-home">
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="nav-brand" onclick="goto('home')"><span class="dot"></span> TicketHub</a>
+        <ul>
+          <li><a onclick="goto('home')">Discover</a></li>
+          <li><a onclick="goto('home','#concerts')">Concerts</a></li>
+          <li><a onclick="goto('home','#sports')">Sports</a></li>
+          <li><a onclick="goto('home','#about')">About</a></li>
+        </ul>
+        <a onclick="goto('event')" class="nav-cart">Cart · <span id="nav-cart-qty-home">0</span></a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1>Find your night.</h1>
+      <p>Discover live concerts and sports — booked in seconds.</p>
+      <div class="ctas">
+        <a onclick="goto('event')">See featured event ›</a>
+        <a href="#concerts">Browse all concerts ›</a>
+      </div>
+    </section>
+
+    <section class="featured">
+      <div class="eyebrow">Featured · Headliner Tonight Series</div>
+      <h2>Bruno Mars</h2>
+      <div class="tour">24K Magic World Tour 2026</div>
+      <div class="meta">Madison Square Garden · New York · Sat, Aug 22 · 8:00 PM</div>
+      <div class="ctas">
+        <a onclick="goto('event')" class="btn btn-primary">Get tickets</a>
+        <a onclick="goto('event')" class="btn btn-secondary">Learn more ›</a>
+      </div>
+      <div class="featured-image">B M</div>
+    </section>
+
+    <section id="concerts">
+      <div class="sec-head">
+        <h3>Concerts</h3>
+        <p>Hand-picked shows, no scalper markups.</p>
+      </div>
+      <div class="events">
+        <a onclick="goto('event')" class="evt-card headliner">
+          <div class="cat">Featured · R&amp;B / Pop</div>
+          <h4>Bruno Mars</h4>
+          <div class="when">Sat, Aug 22 · MSG, New York</div>
+          <div class="price">From $95</div>
+        </a>
+        <div class="evt-card"><div class="cat">Indie / Alt</div><h4>The Midnight Hours</h4><div class="when">Fri, Sep 5 · The Bowery Ballroom</div><div class="price">From $48</div></div>
+        <div class="evt-card"><div class="cat">Hip-Hop</div><h4>Lila Westbrook</h4><div class="when">Thu, Oct 9 · Barclays Center</div><div class="price">From $72</div></div>
+        <div class="evt-card"><div class="cat">Country</div><h4>Ridgewater Brothers</h4><div class="when">Sat, Oct 18 · Prudential Center</div><div class="price">From $58</div></div>
+        <div class="evt-card"><div class="cat">Electronic</div><h4>Echo Field — Live</h4><div class="when">Sat, Nov 1 · Brooklyn Mirage</div><div class="price">From $89</div></div>
+        <div class="evt-card"><div class="cat">Latin</div><h4>Olivia &amp; The Mariposas</h4><div class="when">Sun, Nov 9 · Beacon Theatre</div><div class="price">From $64</div></div>
+      </div>
+    </section>
+
+    <section id="sports" style="background: var(--apple-grey-bg); border-radius: 22px;">
+      <div class="sec-head">
+        <h3>Sports</h3>
+        <p>Live games, real seats, real-time inventory.</p>
+      </div>
+      <div class="events">
+        <div class="evt-card"><div class="cat">NBA</div><h4>Knicks vs. Lakers</h4><div class="when">Wed, Aug 27 · MSG</div><div class="price">From $130</div></div>
+        <div class="evt-card"><div class="cat">MLB</div><h4>Yankees vs. Red Sox</h4><div class="when">Sat, Sep 6 · Yankee Stadium</div><div class="price">From $42</div></div>
+        <div class="evt-card"><div class="cat">NFL</div><h4>Giants vs. Cowboys</h4><div class="when">Sun, Oct 5 · MetLife Stadium</div><div class="price">From $185</div></div>
+      </div>
+    </section>
+
+    <section id="about" class="center" style="text-align:center;">
+      <div class="sec-head">
+        <h3>Built for fans, not bots.</h3>
+        <p style="max-width: 640px; margin: 8px auto 0;">
+          Real-time inventory. Transparent fees. Bot mitigation at the gate.
+          TicketHub is a project prototype for the MIS 4163 Concert &amp; Sports Ticket Marketplace.
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      TicketHub · MIS 4163 Team Project · Spring 2026
+      <div class="copy">McKenna Jenkins · Nicolas Devoir · Rohan Thapa · Sandesh Kapadyal</div>
+    </footer>
+  </div>
+
+  <!-- ====================================================== -->
+  <!-- PAGE 2: EVENT DETAIL                                   -->
+  <!-- ====================================================== -->
+  <div class="page" id="page-event">
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="nav-brand" onclick="goto('home')"><span class="dot"></span> TicketHub</a>
+        <ul>
+          <li><a onclick="goto('home')">Discover</a></li>
+          <li><a onclick="goto('home','#concerts')">Concerts</a></li>
+          <li><a onclick="goto('home','#sports')">Sports</a></li>
+        </ul>
+        <a onclick="goto('checkout')" class="nav-cart">Cart · <span id="nav-cart-qty">0</span></a>
+      </div>
+    </header>
+
+    <section class="evt-hero">
+      <div style="font-size:12px; letter-spacing:0.18em; text-transform:uppercase; color:#ffd60a; margin-bottom:14px; position:relative;">Headliner Tonight Series</div>
+      <h1>Bruno Mars</h1>
+      <div class="tour">24K Magic World Tour 2026</div>
+      <div class="info-row">
+        <div class="item"><span>📍</span> Madison Square Garden, New York, NY</div>
+        <div class="item"><span>🗓</span> Saturday, August 22, 2026</div>
+        <div class="item"><span>⏰</span> Doors 7:00 PM · Show 8:00 PM</div>
+      </div>
+    </section>
+
+    <div class="tiers">
+      <div class="tier-card general" id="tier-general">
+        <div class="tier-stripe"></div>
+        <div class="tier-label">Tier 01</div>
+        <div class="tier-name">General</div>
+        <div class="tier-price"><span class="currency">$</span>95<span style="font-size:14px; color:var(--apple-muted); font-weight:400;"> + fees</span></div>
+        <div class="tier-fee">Includes upper-bowl seating</div>
+        <div class="availability">
+          <div class="avail-label"><span>Live availability</span><span class="live">Live</span></div>
+          <div class="avail-bar"><div class="avail-fill" style="width: 82%"></div></div>
+          <div class="avail-count"></div>
+        </div>
+        <ul class="perks">
+          <li>Upper-bowl section seating</li>
+          <li>Mobile entry — no printing</li>
+        </ul>
+        <div class="qty-row">
+          <span class="qty-label">Quantity</span>
+          <div class="qty-controls">
+            <button class="qty-btn" data-act="dec" onclick="changeQty('general', -1)">−</button>
+            <span class="qty-num">0</span>
+            <button class="qty-btn" data-act="inc" onclick="changeQty('general', 1)">+</button>
+          </div>
+        </div>
+        <button class="btn btn-dark btn-block select-btn" onclick="selectTier('general')">Select General</button>
+      </div>
+
+      <div class="tier-card premium" id="tier-premium">
+        <div class="tier-stripe"></div>
+        <div class="tier-label">Tier 02 · Most picked</div>
+        <div class="tier-name">Premium</div>
+        <div class="tier-price"><span class="currency">$</span>210<span style="font-size:14px; color:var(--apple-muted); font-weight:400;"> + fees</span></div>
+        <div class="tier-fee">Lower-bowl reserved seating</div>
+        <div class="availability">
+          <div class="avail-label"><span>Live availability</span><span class="live">Live</span></div>
+          <div class="avail-bar"><div class="avail-fill" style="width: 64%"></div></div>
+          <div class="avail-count"></div>
+        </div>
+        <ul class="perks">
+          <li>Reserved lower-bowl seat</li>
+          <li>Priority entry lane</li>
+          <li>$15 concessions credit</li>
+        </ul>
+        <div class="qty-row">
+          <span class="qty-label">Quantity</span>
+          <div class="qty-controls">
+            <button class="qty-btn" data-act="dec" onclick="changeQty('premium', -1)">−</button>
+            <span class="qty-num">0</span>
+            <button class="qty-btn" data-act="inc" onclick="changeQty('premium', 1)">+</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block select-btn" onclick="selectTier('premium')">Select Premium</button>
+      </div>
+
+      <div class="tier-card exclusive" id="tier-exclusive">
+        <div class="tier-stripe"></div>
+        <div class="tier-label">Tier 03 · VIP</div>
+        <div class="tier-name">Exclusive</div>
+        <div class="tier-price"><span class="currency">$</span>525<span style="font-size:14px; color:var(--apple-muted); font-weight:400;"> + fees</span></div>
+        <div class="tier-fee">VIP floor experience</div>
+        <div class="availability">
+          <div class="avail-label"><span>Live availability</span><span class="live">Live</span></div>
+          <div class="avail-bar"><div class="avail-fill" style="width: 52%; background: linear-gradient(90deg, #f59e0b, #facc15);"></div></div>
+          <div class="avail-count"></div>
+        </div>
+        <ul class="perks">
+          <li>Floor-level seating</li>
+          <li>Pre-show lounge access</li>
+          <li>Limited-edition tour merch</li>
+          <li>Photo opportunity</li>
+        </ul>
+        <div class="qty-row">
+          <span class="qty-label">Quantity</span>
+          <div class="qty-controls">
+            <button class="qty-btn" data-act="dec" onclick="changeQty('exclusive', -1)">−</button>
+            <span class="qty-num">0</span>
+            <button class="qty-btn" data-act="inc" onclick="changeQty('exclusive', 1)">+</button>
+          </div>
+        </div>
+        <button class="btn btn-block select-btn" style="background: linear-gradient(90deg, #f59e0b, #facc15); color: #1d1d1f; font-weight: 600;" onclick="selectTier('exclusive')">Select Exclusive</button>
+      </div>
+    </div>
+
+    <div class="evt-blocks">
+      <div class="evt-block">
+        <h3>About this show</h3>
+        <p>Bruno Mars brings the 24K Magic World Tour back to Madison Square Garden for one unforgettable night. Expect the full live band, the choreography, and a hit-packed two-and-a-half-hour set spanning the whole catalog from "Just the Way You Are" to the latest singles. This show is an all-ages event; under-16 must be accompanied by an adult.</p>
+        <br/>
+        <p style="font-size:13px;">All sales are final. Tickets are mobile-only and delivered within minutes of purchase. Bag policy and venue rules apply — see Madison Square Garden FAQ for details.</p>
+      </div>
+      <div class="evt-block">
+        <h3>Event details</h3>
+        <ul class="meta-list">
+          <li><span class="k">Venue</span><span class="v">MSG, NYC</span></li>
+          <li><span class="k">Date</span><span class="v">Aug 22, 2026</span></li>
+          <li><span class="k">Doors</span><span class="v">7:00 PM</span></li>
+          <li><span class="k">Show</span><span class="v">8:00 PM</span></li>
+          <li><span class="k">Age</span><span class="v">All ages</span></li>
+          <li><span class="k">Run time</span><span class="v">~2h 30m</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>
+      TicketHub · MIS 4163 Team Project · Spring 2026
+      <div class="copy">McKenna Jenkins · Nicolas Devoir · Rohan Thapa · Sandesh Kapadyal</div>
+    </footer>
+  </div>
+
+  <!-- ====================================================== -->
+  <!-- PAGE 3: CHECKOUT (Ticketmaster-style)                  -->
+  <!-- ====================================================== -->
+  <div class="page tm-shell" id="page-checkout">
+    <header class="tm-header">
+      <div class="logo"><span class="mark">TH</span> ticket<span style="color:#5ac8fa;">hub</span></div>
+      <div class="secure">🔒 Secure checkout</div>
+    </header>
+
+    <div class="tm-progress">
+      <div class="tm-progress-inner">
+        <div class="tm-step done"><span class="num">✓</span> Tickets</div>
+        <div class="tm-step-line done"></div>
+        <div class="tm-step active"><span class="num">2</span> Delivery &amp; payment</div>
+        <div class="tm-step-line"></div>
+        <div class="tm-step"><span class="num">3</span> Confirmation</div>
+      </div>
+    </div>
+
+    <div class="tm-banner">
+      <span>⏱ Your tickets are reserved for</span>
+      <span class="timer" id="hold-timer">05:00</span>
+      <span style="color:#6b7280;">— complete checkout before the timer expires.</span>
+    </div>
+
+    <form class="tm-grid" onsubmit="submitPayment(event)" autocomplete="off">
+      <div>
+        <div class="tm-section">
+          <h2><span class="num">1</span> Delivery</h2>
+          <div class="tm-form-row full">
+            <div class="tm-field">
+              <label>How do you want to receive your tickets?</label>
+              <select name="delivery">
+                <option>Mobile entry — sent to your TicketHub account (free)</option>
+                <option>Print at home (PDF)</option>
+              </select>
+            </div>
+          </div>
+          <div class="tm-form-row">
+            <div class="tm-field"><label>Email address</label><input type="email" name="email" placeholder="you@example.com" /></div>
+            <div class="tm-field"><label>Confirm email</label><input type="email" name="emailConfirm" placeholder="you@example.com" /></div>
+          </div>
+        </div>
+
+        <div class="tm-section">
+          <h2><span class="num">2</span> Billing</h2>
+          <div class="tm-form-row">
+            <div class="tm-field"><label>First name</label><input type="text" name="firstName" placeholder="Pat" /></div>
+            <div class="tm-field"><label>Last name</label><input type="text" name="lastName" placeholder="Lopez" /></div>
+          </div>
+          <div class="tm-form-row full">
+            <div class="tm-field"><label>Street address</label><input type="text" name="address" placeholder="123 Main St" /></div>
+          </div>
+          <div class="tm-form-row">
+            <div class="tm-field"><label>City</label><input type="text" name="city" placeholder="New York" /></div>
+            <div class="tm-field"><label>State</label>
+              <select name="state"><option>NY</option><option>NJ</option><option>CT</option><option>CA</option><option>TX</option></select>
+            </div>
+          </div>
+          <div class="tm-form-row">
+            <div class="tm-field"><label>ZIP</label><input type="text" name="zip" placeholder="10001" maxlength="10" /></div>
+            <div class="tm-field"><label>Phone</label><input type="tel" name="phone" placeholder="(555) 555-5555" /></div>
+          </div>
+        </div>
+
+        <div class="tm-section">
+          <h2><span class="num">3</span> Payment method</h2>
+          <div class="tm-cards">
+            <span class="cb visa">VISA</span>
+            <span class="cb mc">MC</span>
+            <span class="cb amex">AMEX</span>
+            <span class="cb disc">DISC</span>
+          </div>
+          <div class="tm-form-row full" style="margin-top: 14px;">
+            <div class="tm-field"><label>Card number</label><input type="text" name="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" /></div>
+          </div>
+          <div class="tm-form-row">
+            <div class="tm-field"><label>Expiration (MM/YY)</label><input type="text" name="cardExpiry" placeholder="08/29" maxlength="5" /></div>
+            <div class="tm-field"><label>Security code (CVV)</label><input type="text" name="cardCvv" placeholder="123" maxlength="4" /></div>
+          </div>
+          <div class="tm-form-row full">
+            <div class="tm-field"><label>Name on card</label><input type="text" name="cardName" placeholder="Pat Lopez" /></div>
+          </div>
+          <label class="tm-check">
+            <input type="checkbox" />
+            <span>I agree to the TicketHub Terms of Use, Privacy Policy, and the event-specific terms. I understand all sales are final.</span>
+          </label>
+          <label class="tm-check">
+            <input type="checkbox" checked />
+            <span>Email me about future events from this artist or venue.</span>
+          </label>
+        </div>
+      </div>
+
+      <aside class="tm-summary">
+        <div class="tm-summary-head">
+          <h3>Your order</h3>
+          <div class="ev" id="sum-event">Bruno Mars — 24K Magic World Tour</div>
+        </div>
+        <div class="tm-summary-body">
+          <div class="row muted" id="sum-when">Sat, Aug 22, 2026 · 8:00 PM</div>
+          <div class="row muted" id="sum-venue">Madison Square Garden · New York, NY</div>
+          <div style="height:10px;"></div>
+          <div class="row" style="border-top: 1px solid #e5e7eb; padding-top:10px;"><span id="sum-seats">2 × Premium</span><span></span></div>
+          <div class="row muted"><span id="sum-block">Sec. 105–120, Rows 5–22</span><span></span></div>
+          <div style="height:10px;"></div>
+          <div class="row"><span>Subtotal</span><span id="sum-subtotal">$420.00</span></div>
+          <div class="row"><span>Service fee</span><span id="sum-service">$75.60</span></div>
+          <div class="row"><span>Facility fee</span><span id="sum-facility">$9.00</span></div>
+          <div class="row"><span>Order processing</span><span id="sum-process">$4.95</span></div>
+          <div class="row total"><span>Total</span><span id="sum-total">$509.55</span></div>
+          <button type="submit" class="tm-pay-btn" style="margin-top:18px;">Complete purchase</button>
+          <div class="tm-pay-note">By completing your purchase you agree to the TicketHub Purchase Policy. This is a class-project prototype — no real charges are made.</div>
+          <div class="tm-locks">🔒 256-bit SSL encrypted</div>
+        </div>
+      </aside>
+    </form>
+  </div>
+
+  <!-- ====================================================== -->
+  <!-- PAGE 4: CONFIRMATION                                   -->
+  <!-- ====================================================== -->
+  <div class="page conf-shell" id="page-confirm">
+    <div class="conf-card">
+      <div class="conf-top">
+        <div class="check">✓</div>
+        <h2>You're in.</h2>
+        <p>Order confirmed — your digital ticket is ready.</p>
+      </div>
+      <div class="conf-ticket">
+        <div class="conf-event" id="c-event">Bruno Mars</div>
+        <div class="conf-meta" id="c-tour">24K Magic World Tour 2026</div>
+        <div class="conf-meta" id="c-meta">Sat, Aug 22 · 8:00 PM · Madison Square Garden</div>
+        <div class="conf-rows">
+          <div class="row"><span class="k">Tickets</span><span class="v" id="c-seats">2 × Premium</span></div>
+          <div class="row"><span class="k">Section</span><span class="v" id="c-block">Sec. 105–120</span></div>
+          <div class="row"><span class="k">Name</span><span class="v" id="c-name">Pat Lopez</span></div>
+          <div class="row"><span class="k">Card</span><span class="v" id="c-card">•••• 1234</span></div>
+          <div class="row"><span class="k">Total charged</span><span class="v" id="c-total">$509.55</span></div>
+        </div>
+      </div>
+      <div class="conf-qr-section">
+        <div class="qr-box">
+          <div class="qr-grid" id="qr-grid"></div>
+        </div>
+        <div class="conf-id">Order #<span id="c-orderid">TM-XXXXXXX</span></div>
+        <p style="font-size:13px; color:var(--apple-muted); margin-top:14px;">Receipt sent to <strong id="c-email">you@example.com</strong>.</p>
+      </div>
+      <div class="conf-actions">
+        <a onclick="window.print()" class="btn btn-dark">Save / print</a>
+        <a onclick="newOrder()" class="btn btn-primary">Browse more events</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================== -->
+  <!-- JS                                                     -->
+  <!-- ====================================================== -->
+  <script>
+    // ---- In-memory state (no sessionStorage; works on file://) ----
+    const TIER_PRICES = { general: 95, premium: 210, exclusive: 525 };
+    const TIER_LABELS = { general: 'General Admission', premium: 'Premium Lower Bowl', exclusive: 'Exclusive VIP Floor' };
+    const TIER_PERKS  = {
+      general:   ['Upper-bowl seating', 'Mobile entry'],
+      premium:   ['Reserved lower-bowl seat', 'Priority entry', 'Concessions credit'],
+      exclusive: ['Floor seating', 'Pre-show lounge access', 'Limited-edition tour merch', 'Photo opportunity']
+    };
+    const STATE = {
+      inventory: {
+        general:   { left: 1240, total: 1500 },
+        premium:   { left: 318,  total: 500 },
+        exclusive: { left: 42,   total: 80 }
+      },
+      quantities: { general: 0, premium: 0, exclusive: 0 },
+      cart: null,
+      confirmation: null
+    };
+    let countdownInterval;
+
+    // ---- Page navigation ----
+    function goto(page, anchor) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById('page-' + page);
+      if (target) target.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (page === 'event') renderTiers();
+      if (page === 'checkout') initCheckout();
+      if (page === 'confirm') renderConfirmation();
+      if (anchor) {
+        setTimeout(() => {
+          const a = document.querySelector(anchor);
+          if (a) a.scrollIntoView({ behavior: 'smooth' });
+        }, 50);
+      }
+    }
+
+    // ---- Inventory drift to feel "real-time" ----
+    function tickInventory() {
+      ['general', 'premium', 'exclusive'].forEach(t => {
+        if (Math.random() < 0.35) {
+          const delta = Math.floor(Math.random() * 3) + 1;
+          STATE.inventory[t].left = Math.max(5, STATE.inventory[t].left - delta);
+        }
+      });
+    }
+    setInterval(() => {
+      const evtPage = document.getElementById('page-event');
+      if (evtPage && evtPage.classList.contains('active')) {
+        tickInventory();
+        renderTiers();
+      }
+    }, 7000);
+
+    // ---- Event detail rendering ----
+    function renderTiers() {
+      let totalQty = 0;
+      ['general', 'premium', 'exclusive'].forEach(t => {
+        const inv = STATE.inventory[t];
+        const pct = ((inv.left / inv.total) * 100).toFixed(1);
+        const fillEl  = document.querySelector(`#tier-${t} .avail-fill`);
+        const countEl = document.querySelector(`#tier-${t} .avail-count`);
+        const qtyEl   = document.querySelector(`#tier-${t} .qty-num`);
+        const incBtn  = document.querySelector(`#tier-${t} [data-act="inc"]`);
+        const decBtn  = document.querySelector(`#tier-${t} [data-act="dec"]`);
+        if (fillEl) fillEl.style.width = pct + '%';
+        if (countEl) {
+          const label = inv.left < 50 ? 'Almost gone' : inv.left < 200 ? 'Selling fast' : 'Available';
+          countEl.innerHTML = `<strong>${inv.left.toLocaleString()}</strong> of ${inv.total.toLocaleString()} seats — ${label}`;
+        }
+        const qty = STATE.quantities[t] || 0;
+        totalQty += qty;
+        if (qtyEl) qtyEl.textContent = qty;
+        if (incBtn) incBtn.disabled = (qty >= 8 || qty >= inv.left);
+        if (decBtn) decBtn.disabled = (qty <= 0);
+      });
+      const cartLabel = document.getElementById('nav-cart-qty');
+      if (cartLabel) cartLabel.textContent = totalQty;
+      const cartLabelHome = document.getElementById('nav-cart-qty-home');
+      if (cartLabelHome) cartLabelHome.textContent = totalQty;
+    }
+
+    function changeQty(tier, delta) {
+      const inv = STATE.inventory[tier];
+      const cur = STATE.quantities[tier] || 0;
+      const next = Math.max(0, Math.min(8, Math.min(inv.left, cur + delta)));
+      STATE.quantities[tier] = next;
+      renderTiers();
+    }
+
+    function selectTier(tier) {
+      if (!STATE.quantities[tier] || STATE.quantities[tier] < 1) {
+        STATE.quantities[tier] = 1;
+      }
+      buildCart(tier);
+      STATE.inventory[tier].left = Math.max(0, STATE.inventory[tier].left - STATE.quantities[tier]);
+      goto('checkout');
+    }
+
+    function buildCart(tier) {
+      const qty = STATE.quantities[tier];
+      const unit = TIER_PRICES[tier];
+      const subtotal = qty * unit;
+      const serviceFee = +(subtotal * 0.18).toFixed(2);
+      const facilityFee = +(qty * 4.50).toFixed(2);
+      const orderProcessing = 4.95;
+      const total = +(subtotal + serviceFee + facilityFee + orderProcessing).toFixed(2);
+      STATE.cart = {
+        tier, tierLabel: TIER_LABELS[tier],
+        perks: TIER_PERKS[tier],
+        qty, unit, subtotal,
+        serviceFee, facilityFee, orderProcessing,
+        total,
+        event: {
+          title: 'Bruno Mars',
+          tour: '24K Magic World Tour 2026',
+          venue: 'Madison Square Garden',
+          city: 'New York, NY',
+          dateTime: 'Sat, Aug 22, 2026 · 8:00 PM',
+          seatBlock: tier === 'general' ? 'Sec. 412–426'
+                    : tier === 'premium' ? 'Sec. 105–120, Rows 5–22'
+                    : 'Floor — General Admission Pit'
+        }
+      };
+    }
+
+    // ---- Checkout ----
+    function initCheckout() {
+      if (!STATE.cart) {
+        alert('No active cart. Please pick a ticket first.');
+        goto('event');
+        return;
+      }
+      renderCheckout();
+      startCountdown(5 * 60);
+    }
+
+    function renderCheckout() {
+      const c = STATE.cart;
+      document.getElementById('sum-event').textContent = c.event.title + ' — ' + c.event.tour;
+      document.getElementById('sum-when').textContent  = c.event.dateTime;
+      document.getElementById('sum-venue').textContent = c.event.venue + ' · ' + c.event.city;
+      document.getElementById('sum-seats').textContent = c.qty + ' × ' + c.tierLabel;
+      document.getElementById('sum-block').textContent = c.event.seatBlock;
+      document.getElementById('sum-subtotal').textContent = '$' + c.subtotal.toFixed(2);
+      document.getElementById('sum-service').textContent  = '$' + c.serviceFee.toFixed(2);
+      document.getElementById('sum-facility').textContent = '$' + c.facilityFee.toFixed(2);
+      document.getElementById('sum-process').textContent  = '$' + c.orderProcessing.toFixed(2);
+      document.getElementById('sum-total').textContent    = '$' + c.total.toFixed(2);
+    }
+
+    function startCountdown(seconds) {
+      const el = document.getElementById('hold-timer');
+      if (!el) return;
+      if (countdownInterval) clearInterval(countdownInterval);
+      function tick() {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        if (seconds <= 0) {
+          clearInterval(countdownInterval);
+          alert('Your seat hold expired. Please pick a ticket again.');
+          goto('event');
+          return;
+        }
+        seconds--;
+      }
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    function submitPayment(e) {
+      e.preventDefault();
+      const f = e.target;
+      const required = ['email', 'firstName', 'lastName', 'cardNumber', 'cardExpiry', 'cardCvv', 'zip'];
+      for (const k of required) {
+        if (!f[k] || !f[k].value || f[k].value.trim().length < 2) {
+          alert('Please complete the highlighted fields. Missing: ' + k);
+          f[k] && f[k].focus();
+          return;
+        }
+      }
+      const btn = f.querySelector('.tm-pay-btn');
+      btn.disabled = true;
+      btn.textContent = 'Processing payment…';
+      setTimeout(() => {
+        STATE.confirmation = {
+          orderId: 'TM-' + Math.random().toString(36).slice(2, 9).toUpperCase(),
+          txnId:   'TXN-' + Math.random().toString(36).slice(2, 11).toUpperCase(),
+          email: f.email.value,
+          name: f.firstName.value + ' ' + f.lastName.value,
+          cardLast4: f.cardNumber.value.replace(/\s/g, '').slice(-4),
+          cart: STATE.cart,
+          timestamp: new Date().toISOString()
+        };
+        STATE.cart = null;
+        STATE.quantities = { general: 0, premium: 0, exclusive: 0 };
+        if (countdownInterval) clearInterval(countdownInterval);
+        goto('confirm');
+        // Reset form & button for any future test
+        btn.disabled = false;
+        btn.textContent = 'Complete purchase';
+        f.reset();
+      }, 1600);
+    }
+
+    // ---- Confirmation ----
+    function renderConfirmation() {
+      const c = STATE.confirmation;
+      if (!c) {
+        alert('No order to show.');
+        goto('home');
+        return;
+      }
+      document.getElementById('c-event').textContent = c.cart.event.title;
+      document.getElementById('c-tour').textContent  = c.cart.event.tour;
+      document.getElementById('c-meta').textContent  = c.cart.event.dateTime + ' · ' + c.cart.event.venue;
+      document.getElementById('c-seats').textContent = c.cart.qty + ' × ' + c.cart.tierLabel;
+      document.getElementById('c-block').textContent = c.cart.event.seatBlock;
+      document.getElementById('c-name').textContent  = c.name;
+      document.getElementById('c-card').textContent  = '•••• ' + c.cardLast4;
+      document.getElementById('c-total').textContent = '$' + c.cart.total.toFixed(2);
+      document.getElementById('c-orderid').textContent = c.orderId;
+      document.getElementById('c-email').textContent = c.email;
+      buildQR(c.orderId);
+    }
+
+    function buildQR(seedStr) {
+      const grid = document.getElementById('qr-grid');
+      if (!grid) return;
+      const seed = [...seedStr].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+      function rng(i) {
+        const x = Math.sin(seed + i * 17.31) * 43758.5453;
+        return x - Math.floor(x);
+      }
+      const SIZE = 21;
+      grid.innerHTML = '';
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const div = document.createElement('div');
+          const inFinder = (
+            (r < 7 && c < 7) ||
+            (r < 7 && c >= SIZE - 7) ||
+            (r >= SIZE - 7 && c < 7)
+          );
+          const isFinderRing = inFinder && (
+            (r === 0 || r === 6 || c === 0 || c === 6 ||
+             r === SIZE - 7 || c === SIZE - 7) &&
+            !(r > 1 && r < 5 && c > 1 && c < 5) &&
+            !(r > 1 && r < 5 && c > SIZE - 6 && c < SIZE - 2) &&
+            !(r > SIZE - 6 && r < SIZE - 2 && c > 1 && c < 5)
+          );
+          const isFinderCenter = inFinder && (
+            (r > 1 && r < 5 && c > 1 && c < 5) ||
+            (r > 1 && r < 5 && c > SIZE - 6 && c < SIZE - 2) ||
+            (r > SIZE - 6 && r < SIZE - 2 && c > 1 && c < 5)
+          );
+          let on;
+          if (inFinder) on = isFinderRing || isFinderCenter;
+          else on = rng(r * SIZE + c) > 0.5;
+          div.className = on ? '' : 'w';
+          grid.appendChild(div);
+        }
+      }
+    }
+
+    function newOrder() {
+      STATE.confirmation = null;
+      goto('home');
+    }
+  </script>
+</body>
+</html>
